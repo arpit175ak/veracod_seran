@@ -1,0 +1,50 @@
+name: AccuKnox Container Quality Gate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  container-scan:
+    runs-on: ubuntu-latest
+
+    env:
+      ACCUKNOX_ENDPOINT: cspm.demo.accuknox.com
+      ACCUKNOX_LABEL: serancicdqualitygatepoc
+      ACCUKNOX_TOKEN: ${{ secrets.ACCUKNOX_TOKEN }}
+      ACCUKNOX_GATE_TOKEN: ${{ secrets.ACCUKNOX_GATE_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install AccuKnox ASPM CLI
+        run: pip install accuknox-aspm-scanner==0.17.0
+
+      - name: Scan container image
+        run: |
+          accuknox-aspm-scanner scan \
+            --quality-gate \
+            --gate-scanners TR \
+            --keep-results \
+            container \
+            --command "image --timeout 15m webgoat/webgoat@sha256:95c23e70502d0e0e11a826a73889e2ca93f965171202c17c0c59353ba67be86a"
+
+      - name: Evaluate quality gate
+        run: |
+          accuknox-aspm-scanner gate \
+            --gate-json-file gate-result.json
+
+      - name: Upload scan artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: accuknox-container-results
+          path: |
+            results.json
+            gate-result.json
